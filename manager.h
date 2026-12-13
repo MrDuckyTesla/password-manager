@@ -143,7 +143,7 @@ class manager {
             }
             else if (cmd == "remove" || cmd == "rm") {
                 if (!(stream >> purp)) {cout << "Invalid Syntax for remove.\n";}
-                else if (purp == "manager") {cout << "Cannot remove master password from manager.\n";}
+                else if (purp == "manager") {cout << "Cannot remove test password from manager.\n";}
                 else if (!exists(purp)) {cout << "Could not find entry for \"" << purp << "\".\n";}
                 else {
                     fstream tempfile(".mdt/passwords/temp", ios::out | ios::binary | ios::trunc);
@@ -168,6 +168,7 @@ class manager {
             }
             else if (cmd == "change" || cmd == "ch") {
                 if (!(stream >> purp)) {cout << "Invalid Syntax for change.\n";}
+                else if (purp == "manager") {cout << "Cannot change test password from manager.\n";}
                 else if (!exists(purp)) {cout << "Could not find entry for \"" << purp << "\".";}
                 else {
                     fstream tempfile(".mdt/passwords/temp", ios::out | ios::binary | ios::trunc);
