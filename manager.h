@@ -141,7 +141,7 @@ class manager {
                     } else {cout << "A password already exists for \"" << name << "\"\n.";}
                 }
             }
-            else if (cmd == "remove") {
+            else if (cmd == "remove" || cmd == "rm") {
                 if (!(stream >> purp)) {cout << "Invalid Syntax for remove.\n";}
                 else if (purp == "manager") {cout << "Cannot remove master password from manager.\n";}
                 else if (!exists(purp)) {cout << "Could not find entry for \"" << purp << "\".\n";}
@@ -166,7 +166,7 @@ class manager {
                     } if (tempfile.is_open()) {tempfile.close();}
                 }
             }
-            else if (cmd == "change") {
+            else if (cmd == "change" || cmd == "ch") {
                 if (!(stream >> purp)) {cout << "Invalid Syntax for change.\n";}
                 else if (!exists(purp)) {cout << "Could not find entry for \"" << purp << "\".";}
                 else {
@@ -194,7 +194,7 @@ class manager {
                     } if (tempfile.is_open()) {tempfile.close();}
                 }
             }
-            else if (cmd == "list") {
+            else if (cmd == "list" || cmd == "ls") {
                 if (total > 1) {
                     cout << "Listing out " << total - 1 << " account(s).\n";
                     string list = "# "; int i = 0; file.clear(); file.seekg(0);
