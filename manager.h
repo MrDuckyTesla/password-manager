@@ -151,8 +151,7 @@ class manager {
                 else {
                     fstream tempfile(path + "temp", ios::out | ios::binary | ios::trunc);
 
-                    file.clear(); file.seekg(0);
-                    checkPassword();
+                    checkPassword(); file.clear(); file.seekg(0);
                     while(getline(file, line[0]) && getline(file, line[1]) && getline(file, line[2])) {
                         if (line[0] != purp) {
                             tempfile << line[0] << "\n" << line[1] << "\n" << line[2] << "\n";
@@ -176,9 +175,10 @@ class manager {
                 else {
                     fstream tempfile(path + "temp", ios::out | ios::binary | ios::trunc);
 
-                    file.clear(); file.seekg(0);
                     cout << "Enter new password for \"" << purp << "\". \n >> ";
                     string newpass = getHiddenInput(), master = checkPassword();
+
+                    file.clear(); file.seekg(0);
                     while(getline(file, line[0]) && getline(file, line[1]) && getline(file, line[2])) {
                         if (line[0] != purp) {
                             tempfile << line[0] << "\n" << line[1] << "\n" << line[2] << "\n";
