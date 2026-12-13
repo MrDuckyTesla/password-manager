@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <string>
@@ -15,6 +16,7 @@ class manager {
     private:
         fstream file;
         int total = 1;
+        const string path = string(getenv("HOME")) + "/.mdt/passwords/";
         password* find(string name) {
             string line[3]; file.clear(); file.seekg(0);
             while(getline(file, line[0]) && getline(file, line[1]) && getline(file, line[2])) {
@@ -62,19 +64,20 @@ class manager {
         }
 
         bool initialize() {
+            string vault = path + "vault";
             if (sodium_init() < 0) {cout << "Initialization failed."; return false;}
 
-            filesystem::create_directories(".mdt/passwords/");
+            filesystem::create_directories(path);
 
-            if (!filesystem::exists(".mdt/passwords/vault")) {
-                ofstream create(".mdt/passwords/vault", ios::binary);
+            if (!filesystem::exists(vault)) {
+                ofstream create(vault, ios::binary);
             }
 
-            file.open(".mdt/passwords/vault", ios::in | ios::out | ios::binary);
+            file.open(vault, ios::in | ios::out | ios::binary);
 
             string input, line[3];
 
-            if (filesystem::file_size(".mdt/passwords/vault") == 0) {
+            if (filesystem::file_size(vault) == 0) {
                 cout << "Initializing new manager, please enter a master password.\n>>> ";
                 input = getHiddenInput();
 
@@ -87,7 +90,7 @@ class manager {
             }
             else {
                     if (!getline(file, line[0]) || !getline(file, line[1]) || !getline(file, line[2])) {
-                        cout << "Invallid vault format.\n"; return false;
+                        cout << "Invalid vault format.\n"; return false;
                     }
 
                     else if (line[0] != "manager" || line[1] != "master") {
@@ -146,7 +149,7 @@ class manager {
                 else if (purp == "manager") {cout << "Cannot remove test password from manager.\n";}
                 else if (!exists(purp)) {cout << "Could not find entry for \"" << purp << "\".\n";}
                 else {
-                    fstream tempfile(".mdt/passwords/temp", ios::out | ios::binary | ios::trunc);
+                    fstream tempfile(path + "temp", ios::out | ios::binary | ios::trunc);
 
                     file.clear(); file.seekg(0);
                     checkPassword();
@@ -159,8 +162,8 @@ class manager {
                     if (!tempfile) {cout << "Failed to write to temporary file.\n";}
                     else {
                         file.close(); tempfile.close();
-                        filesystem::rename(".mdt/passwords/temp", ".mdt/passwords/vault");
-                        file.open(".mdt/passwords/vault", ios::in | ios::out | ios::binary);
+                        filesystem::rename(path + "temp", path + "vault");
+                        file.open(path + "vault", ios::in | ios::out | ios::binary);
                         total--;
                         cout << "Removed entry for \"" << purp << "\".\n";
                     } if (tempfile.is_open()) {tempfile.close();}
@@ -171,7 +174,7 @@ class manager {
                 else if (purp == "manager") {cout << "Cannot change test password from manager.\n";}
                 else if (!exists(purp)) {cout << "Could not find entry for \"" << purp << "\".";}
                 else {
-                    fstream tempfile(".mdt/passwords/temp", ios::out | ios::binary | ios::trunc);
+                    fstream tempfile(path + "temp", ios::out | ios::binary | ios::trunc);
 
                     file.clear(); file.seekg(0);
                     cout << "Enter new password for \"" << purp << "\". \n >> ";
@@ -189,8 +192,8 @@ class manager {
                     if (!tempfile) {cout << "Failed to write to temporary file.\n";}
                     else {
                         file.close(); tempfile.close();
-                        filesystem::rename(".mdt/passwords/temp", ".mdt/passwords/vault");
-                        file.open(".mdt/passwords/vault", ios::in | ios::out | ios::binary);
+                        filesystem::rename(path + "temp", path + "vault");
+                        file.open(path + "vault", ios::in | ios::out | ios::binary);
                         cout << "Changed password for \"" << purp << "\".\n";
                     } if (tempfile.is_open()) {tempfile.close();}
                 }
