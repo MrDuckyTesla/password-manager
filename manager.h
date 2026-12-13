@@ -27,14 +27,14 @@ class manager {
             password* temp = passwords[0];
             bool incorrect = true;
 
-            cout << "Please enter the master password.\n> ";
+            cout << "Please enter the master password.\n>>> ";
             input = getHiddenInput();
 
             while (incorrect) {
                 try {incorrect = temp -> getPassword(input) != "test";}
                 catch (const exception&) {incorrect = true;}
                 if (incorrect) {
-                    cout << "Incorrect. Please enter the master password.\n> ";
+                    cout << "Incorrect. Please enter the master password.\n>>> ";
                     input = getHiddenInput();
                 }
             } return input;
@@ -71,7 +71,7 @@ class manager {
             password* temp;
 
             if (filesystem::file_size(".mdt/passwords/vault") == 0) {
-                cout << "Initializing new manager, please enter a master password.\n> ";
+                cout << "Initializing new manager, please enter a master password.\n>>> ";
                 input = getHiddenInput();
 
                 temp = new password("manager", "master", "test", input);
@@ -122,7 +122,7 @@ class manager {
                     }
                     else {
                         if (find(purp) == nullptr) {
-                            cout << "Enter password for " << purp << ".\n> ";
+                            cout << "Enter password for " << purp << ".\n>> ";
                             string pass = getHiddenInput();
                             temp = new password(purp, name, pass, checkPassword());
                             string str = temp -> toString();
@@ -145,6 +145,7 @@ class manager {
 
                 }
                 else if (cmd == "list") {
+                    cout << "Listing out all " << passwords.size() - 1 << " accounts.\n";
                     string list = "# ";
                     for (int i = 1; i < passwords.size(); i++) {
                         list += passwords[i] -> getPurpose() + "    ";
