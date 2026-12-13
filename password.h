@@ -15,12 +15,16 @@ class password {
         string pass;
     public:
         password(string purp, string name, string pass, string master) : purp(purp), name(name) {
+            this -> pass = encrypt(pass, master);
+        }
+
+        string encrypt(string input, string master) {
             // Initialize encryption variables
             unsigned char salt[crypto_pwhash_SALTBYTES],
                 key[crypto_secretbox_KEYBYTES],
                 nonce[crypto_secretbox_NONCEBYTES];
 
-            string encrypted(crypto_secretbox_MACBYTES + pass.size(), '\0');
+            string encrypted(crypto_secretbox_MACBYTES + input.size(), '\0');
 
             // Give salt and nonce random values
             randombytes_buf(salt, sizeof(salt));
@@ -36,38 +40,43 @@ class password {
 
             if (crypto_secretbox_easy(
                 reinterpret_cast<unsigned char*>(encrypted.data()),
-                reinterpret_cast<const unsigned char*>(pass.data()),
-                pass.size(), nonce, key
+                reinterpret_cast<const unsigned char*>(input.data()),
+                input.size(), nonce, key
             )!= 0) {
                 sodium_memzero(key, sizeof(key));
                 throw runtime_error("Ecryption failed");
             }
 
             // append encryption values to password
-            this -> pass.assign(reinterpret_cast<char*>(salt), sizeof(salt));
-            this -> pass.append(reinterpret_cast<char*>(nonce), sizeof(nonce));
-            this -> pass.append(encrypted);
+            input.assign(reinterpret_cast<char*>(salt), sizeof(salt));
+            input.append(reinterpret_cast<char*>(nonce), sizeof(nonce));
+            input.append(encrypted);
 
             sodium_memzero(key, sizeof(key));
 
+            return input;
         }
         string getPassword(string master) {
+            return decrypt(this -> pass, master);
+        }
+
+        string decrypt(string input, string master) {
             // Initialize decryption values
             unsigned char salt[crypto_pwhash_SALTBYTES],
                 nonce[crypto_secretbox_NONCEBYTES],
                 key[crypto_secretbox_KEYBYTES];
 
             // Check if valid password
-             if (this -> pass.size() < sizeof(salt) + sizeof(nonce) + crypto_secretbox_MACBYTES) {
+             if (input.size() < sizeof(salt) + sizeof(nonce) + crypto_secretbox_MACBYTES) {
                 throw runtime_error("Invalid encrypted password");
             }
 
             // Extract salt and nonce
-            memcpy(salt, this -> pass.data(), sizeof(salt));
-            memcpy(nonce,this -> pass.data() + sizeof(salt), sizeof(nonce));
+            memcpy(salt, input.data(), sizeof(salt));
+            memcpy(nonce,input.data() + sizeof(salt), sizeof(nonce));
 
             // Extract encrypted password and initialize decrypted
-            string encrypted = this -> pass.substr(sizeof(salt) + sizeof(nonce)),
+            string encrypted = input.substr(sizeof(salt) + sizeof(nonce)),
                 decrypted(encrypted.size() - crypto_secretbox_MACBYTES, '\0');
 
             if (crypto_pwhash(

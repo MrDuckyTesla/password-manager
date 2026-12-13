@@ -1,6 +1,6 @@
 #pragma once
 
-#include <vector>
+#include <cstddef>
 #include <filesystem>
 #include <fstream>
 #include <string>
@@ -14,17 +14,22 @@ using namespace std;
 class manager {
     private:
         fstream file;
-        vector<password*> passwords;
+        int total = 1;
         password* find(string name) {
-            for (int i = 1; i < passwords.size(); i++) {
-                if (passwords[i] -> getPurpose() == name) {
-                    return passwords[i];
-                }
+            string line[3]; file.clear(); file.seekg(0);
+            while(getline(file, line[0]) && getline(file, line[1]) && getline(file, line[2])) {
+                if (line[0] == name) {return new password(line[0], line[1], line[2]);}
             } return nullptr;
+        }
+        bool exists(string name) {
+            password* temp = find(name);
+            if (temp == nullptr) {return false;}
+            delete temp; return true;
         }
         string checkPassword() {
             string input;
-            password* temp = passwords[0];
+            password* temp = find("manager");
+            if (temp == nullptr) {throw runtime_error("Missing master password.");}
             bool incorrect = true;
 
             cout << "Please enter the master password.\n>>> ";
@@ -37,7 +42,7 @@ class manager {
                     cout << "Incorrect. Please enter the master password.\n>>> ";
                     input = getHiddenInput();
                 }
-            } return input;
+            } delete temp; return input;
         }
         string getHiddenInput() {
             termios oldSettings, newSettings;
@@ -68,32 +73,39 @@ class manager {
             file.open(".mdt/passwords/vault", ios::in | ios::out | ios::binary);
 
             string input, line[3];
-            password* temp;
 
             if (filesystem::file_size(".mdt/passwords/vault") == 0) {
                 cout << "Initializing new manager, please enter a master password.\n>>> ";
                 input = getHiddenInput();
 
-                temp = new password("manager", "master", "test", input);
-                passwords.push_back(temp);
-                string str = temp -> toString();
+                password temp("manager", "master", "test", input);
+                string str = temp.toString();
 
                 file.seekp(0, ios::end);
                 file.write(str.data(), str.size());
                 file.flush();
             }
             else {
+                    if (!getline(file, line[0]) || !getline(file, line[1]) || !getline(file, line[2])) {
+                        cout << "Invallid vault format.\n"; return -1;
+                    }
 
-                getline(file, line[0]); getline(file, line[1]); getline(file, line[2]);
-                temp = new password(line[0], line[1], line[2]);
-                passwords.push_back(temp);
+                    else if (line[0] != "manager" || line[1] != "master") {
+                        cout << "Missing master password entry.\n"; return -1;
+                    }
 
-                checkPassword();
+                    else {
+                        password temp(line[0], line[1], line[2]);
 
-                while (getline(file, line[0])) {
-                    getline(file, line[1]); getline(file, line[2]);
-                    passwords.push_back(new password(line[0], line[1], line[2]));
-                }
+                        while(getline(file, line[0])) {
+                            if (!getline(file, line[1]) || !getline(file, line[2])) {
+                                cout << "Corrupted or incomplete vault entry.\n";
+                                return -1;
+                            } total++;
+                        }
+
+                        checkPassword();
+                    }
             }
 
             string cmd, purp, name;
@@ -105,7 +117,7 @@ class manager {
                 istringstream stream(input);
                 stream >> cmd;
 
-                if (cmd == "exit") {return 0;}
+                if (cmd == "exit") {file.close(); return 0;}
                 else if (cmd == "help") {
                     cout << "Full command list:\n" <<
                         "# exit \t\t\t\t- exits out of the program.\n" <<
@@ -118,39 +130,63 @@ class manager {
                 }
                 else if (cmd == "add") {
                     if (!(stream >> purp >> name)) {
-                        cout << "Invalid command, please try again.";
+                        cout << "Invalid command, please try again.\n";
                     }
                     else {
-                        if (find(purp) == nullptr) {
+                        if (!exists(purp)) {
                             cout << "Enter password for " << purp << ".\n>> ";
                             string pass = getHiddenInput();
-                            temp = new password(purp, name, pass, checkPassword());
-                            string str = temp -> toString();
+                            password temp(purp, name, pass, checkPassword());
+                            string str = temp.toString();
 
                             file.clear();
                             file.seekp(0, ios::end);
                             file.write(str.data(), str.size());
                             file.flush();
 
-                            passwords.push_back(temp);
+                            if (file) {total++; cout << "Password for \"" << purp << "\" was added.\n";}
+                            else {cout << "Failed to write to vault.";}
 
-                            cout << "Password for \"" << purp << "\" was added.\n";
                         } else {cout << "A password already exists for \"" << name << "\"\n.";}
                     }
                 }
                 else if (cmd == "remove") {
+                    if (!(stream >> purp)) {cout << "Invalid Syntax for remove.\n";}
+                    else if (purp == "manager") {cout << "Cannot remove master password from manager.\n";}
+                    else if (!exists(purp)) {cout << "Could not find entry for \"" << purp << "\".";}
+                    else {
+                        fstream tempfile(".mdt/passwords/temp", ios::out | ios::binary | ios::trunc);
 
+                        file.clear(); file.seekg(0);
+                        checkPassword();
+                        while(getline(file, line[0]) && getline(file, line[1]) && getline(file, line[2])) {
+                            if (line[0] != purp) {
+                                tempfile << line[0] << "\n" << line[1] << "\n" << line[2] << "\n";
+                            }
+                        } tempfile.flush();
+
+                        if (!tempfile) {cout << "Failed to write to temporary file.\n";}
+                        else {
+                            file.close();
+                            filesystem::rename(".mdt/passwords/temp", ".mdt/passwords/vault");
+                            file.open(".mdt/passwords/vault", ios::in | ios::out | ios::binary);
+                            total--;
+                        } tempfile.close();
+                    }
                 }
                 else if (cmd == "change") {
 
                 }
                 else if (cmd == "list") {
-                    cout << "Listing out all " << passwords.size() - 1 << " accounts.\n";
-                    string list = "# ";
-                    for (int i = 1; i < passwords.size(); i++) {
-                        list += passwords[i] -> getPurpose() + "    ";
-                        if (i % 5 == 0) {list += "\n# ";}
-                    } cout << list << "\n";
+                    if (total > 1) {
+                        cout << "Listing out " << total - 1 << " account(s).\n";
+                        string list = "# "; int i = 0; file.clear(); file.seekg(0);
+                        getline(file, line[0]); getline(file, line[1]); getline(file, line[2]);
+                        while(getline(file, line[0]) && getline(file, line[1]) && getline(file, line[2])) {
+                            list += line[0] + "    "; i++;
+                            if (i % 5 == 0) {list += "\n# ";}
+                        } cout << list << "\n";
+                    } else {cout << "No passwords to list!\n";}
                 }
                 else if (cmd == "get") {
                     stream >> name;
@@ -159,14 +195,12 @@ class manager {
 
                     password* found = this -> find(name);
 
-                    if (found == nullptr) {
-                        cout << "The information for \"" << name << "\" could not be found.\n";
-                    }
+                    if (found == nullptr) {cout << "The information for \"" << name << "\" could not be found.\n";}
                     else {
                         cout << "The username and password for \"" << name << "\" are:\n# " << found -> getName() << "\n# " << found -> getPassword(passwrd) << "\n";
+                        delete found;
                     }
-                }
-                else {cout << "Invalid command. Type \"help\" for a full list of commands.\n";}
+                } else {cout << "Invalid command. Type \"help\" for a full list of commands.\n";}
 
                 cout << "> ";
             }
