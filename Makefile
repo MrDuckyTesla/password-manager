@@ -1,5 +1,5 @@
 
-manager: main.cpp
+manager: main.cpp manager.h password.h
 	g++ main.cpp -o manager -lsodium
 
 clean:
