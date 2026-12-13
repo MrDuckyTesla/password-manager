@@ -75,6 +75,7 @@ class manager {
                 input = getHiddenInput();
 
                 temp = new password("manager", "master", "test", input);
+                passwords.push_back(temp);
                 string str = temp -> toString();
 
                 file.seekp(0, ios::end);
@@ -84,7 +85,7 @@ class manager {
             else {
 
                 getline(file, line[0]); getline(file, line[1]); getline(file, line[2]);
-                password* temp = new password(line[0], line[1], line[2]);
+                temp = new password(line[0], line[1], line[2]);
                 passwords.push_back(temp);
 
                 checkPassword();
@@ -107,20 +108,22 @@ class manager {
                 if (cmd == "exit") {return 0;}
                 else if (cmd == "help") {
                     cout << "Full command list:\n" <<
-                        "# exit \t\t\t\t\t- exits out of the program.\n" <<
-                        "# help \t\t\t\t\t- lists out all commands and their parameters.\n" <<
-                        "# add <name> <username> <password> \t- adds a password to the manager.\n" <<
-                        "# remove <name> \t\t\t- removes a password from the manager.\n" <<
-                        "# change <name> <password> \t\t- changes a password from the manager.\n" <<
-                        "# get <name> \t\t\t\t- gets a password from the manager.\n";
+                        "# exit \t\t\t\t- exits out of the program.\n" <<
+                        "# help \t\t\t\t- lists out all commands and their parameters.\n" <<
+                        "# list \t\t\t\t- lists out all accounts saved within the manager.\n" <<
+                        "# add <name> <username> \t- adds a password to the manager.\n" <<
+                        "# remove <name> \t\t- removes a password from the manager.\n" <<
+                        "# change <name> \t\t- changes a password from the manager.\n" <<
+                        "# get <name> \t\t\t- gets a password from the manager.\n";
                 }
                 else if (cmd == "add") {
-                    string pass;
-                    if (!(stream >> purp >> name >> pass)) {
+                    if (!(stream >> purp >> name)) {
                         cout << "Invalid command, please try again.";
                     }
                     else {
-                        if (find(name) == nullptr) {
+                        if (find(purp) == nullptr) {
+                            cout << "Enter password for " << purp << ".\n> ";
+                            string pass = getHiddenInput();
                             temp = new password(purp, name, pass, checkPassword());
                             string str = temp -> toString();
 
@@ -131,8 +134,8 @@ class manager {
 
                             passwords.push_back(temp);
 
-                            cout << "Password for \"" << name << "\" was added.\n";
-                        } else {cout << "A password already exists for \"" << name << "\".";}
+                            cout << "Password for \"" << purp << "\" was added.\n";
+                        } else {cout << "A password already exists for \"" << name << "\"\n.";}
                     }
                 }
                 else if (cmd == "remove") {
@@ -140,6 +143,13 @@ class manager {
                 }
                 else if (cmd == "change") {
 
+                }
+                else if (cmd == "list") {
+                    string list = "# ";
+                    for (int i = 1; i < passwords.size(); i++) {
+                        list += passwords[i] -> getPurpose() + "    ";
+                        if (i % 5 == 0) {list += "\n# ";}
+                    } cout << list << "\n";
                 }
                 else if (cmd == "get") {
                     stream >> name;
@@ -149,10 +159,10 @@ class manager {
                     password* found = this -> find(name);
 
                     if (found == nullptr) {
-                        cout << "The password for \"" << name << "\" could not be found.\n";
+                        cout << "The information for \"" << name << "\" could not be found.\n";
                     }
                     else {
-                        cout << "The password for \"" << name << "\" is:\n" << found -> getPassword(passwrd) << "\n";
+                        cout << "The username and password for \"" << name << "\" are:\n# " << found -> getName() << "\n# " << found -> getPassword(passwrd) << "\n";
                     }
                 }
                 else {cout << "Invalid command. Type \"help\" for a full list of commands.\n";}
