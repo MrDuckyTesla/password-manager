@@ -4,7 +4,7 @@
 
 using namespace std;
 
-int main() {
+int main(int argc, char* argv[]) {
     manager* m = new manager();
-    m -> start();
+    m -> start(argc, argv);
 };
