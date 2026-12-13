@@ -10,4 +10,8 @@ make
 
 ./manager
 
+make sure you have sodium installed:
+
+sudo dnf install libsodium-devel
+
 do NOT run make clean unless if you want to completley start fresh!
