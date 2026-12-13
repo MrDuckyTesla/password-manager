@@ -72,7 +72,7 @@ class manager {
 
             if (filesystem::file_size(".mdt/passwords/vault") == 0) {
                 cout << "Initializing new manager, please enter a master password.\n> ";
-                getline(cin, input);
+                input = getHiddenInput();
 
                 temp = new password("manager", "master", "test", input);
                 string str = temp -> toString();

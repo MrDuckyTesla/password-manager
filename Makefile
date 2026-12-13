@@ -4,3 +4,4 @@ manager: main.cpp
 
 clean:
 	rm -f manager *.o
+	rm -rf .mdt
