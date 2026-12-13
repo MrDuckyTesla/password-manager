@@ -5,6 +5,8 @@
 #include <fstream>
 #include <string>
 #include <iostream>
+#include <termios.h>
+#include <unistd.h>
 #include "password.h"
 
 using namespace std;
@@ -15,10 +17,43 @@ class manager {
         vector<password*> passwords;
         password* find(string name) {
             for (int i = 1; i < passwords.size(); i++) {
-                if (passwords[i] -> getName() == name) {
+                if (passwords[i] -> getPurpose() == name) {
                     return passwords[i];
                 }
             } return nullptr;
+        }
+        string checkPassword() {
+            string input;
+            password* temp = passwords[0];
+            bool incorrect = true;
+
+            cout << "Please enter the master password.\n> ";
+            input = getHiddenInput();
+
+            while (incorrect) {
+                try {incorrect = temp -> getPassword(input) != "test";}
+                catch (const exception&) {incorrect = true;}
+                if (incorrect) {
+                    cout << "Incorrect. Please enter the master password.\n> ";
+                    input = getHiddenInput();
+                }
+            } return input;
+        }
+        string getHiddenInput() {
+            termios oldSettings, newSettings;
+            string input;
+
+            tcgetattr(STDIN_FILENO, &oldSettings);
+            newSettings = oldSettings;
+            newSettings.c_lflag &= ~ECHO;
+
+            tcsetattr(STDIN_FILENO, TCSANOW, &newSettings);
+
+            getline(cin, input);
+
+            tcsetattr(STDIN_FILENO, TCSANOW, &oldSettings);
+
+            cout << '\n'; return input;
         }
     public:
         int start() {
@@ -47,22 +82,12 @@ class manager {
                 file.flush();
             }
             else {
-                cout << "Please enter the master password.\n> ";
-                getline(cin, input);
 
                 getline(file, line[0]); getline(file, line[1]); getline(file, line[2]);
                 password* temp = new password(line[0], line[1], line[2]);
+                passwords.push_back(temp);
 
-                bool incorrect = true;
-                while (incorrect) {
-                    try {
-                        incorrect = temp -> getPassword(input) != "test";
-                    } catch (const exception&) {incorrect = true;}
-                    if (incorrect) {
-                        cout << "Incorrect. Please enter the master password.\n> ";
-                        getline(cin, input);
-                    }
-                }
+                checkPassword();
 
                 while (getline(file, line[0])) {
                     getline(file, line[1]); getline(file, line[2]);
@@ -91,19 +116,23 @@ class manager {
                 }
                 else if (cmd == "add") {
                     string pass;
-                    stream >> purp; stream >> name; stream >> pass;
-                    if (purp == "" || name == "" || pass == "") {
+                    if (!(stream >> purp >> name >> pass)) {
                         cout << "Invalid command, please try again.";
                     }
                     else {
-                        temp = new password(purp, name, pass, input);
-                        string str = temp -> toString();
+                        if (find(name) == nullptr) {
+                            temp = new password(purp, name, pass, checkPassword());
+                            string str = temp -> toString();
 
-                        file.seekp(0, ios::end);
-                        file.write(str.data(), str.size());
-                        file.flush();
+                            file.clear();
+                            file.seekp(0, ios::end);
+                            file.write(str.data(), str.size());
+                            file.flush();
 
-                        cout << "Password for \"" << name << "\" was added.\n";
+                            passwords.push_back(temp);
+
+                            cout << "Password for \"" << name << "\" was added.\n";
+                        } else {cout << "A password already exists for \"" << name << "\".";}
                     }
                 }
                 else if (cmd == "remove") {
@@ -114,14 +143,16 @@ class manager {
                 }
                 else if (cmd == "get") {
                     stream >> name;
-                    cout << "Please enter the master password.\n> ";
-                    getline(cin, input);
+
+                    string passwrd = checkPassword();
+
                     password* found = this -> find(name);
+
                     if (found == nullptr) {
                         cout << "The password for \"" << name << "\" could not be found.\n";
                     }
                     else {
-                        cout << "The password for \"" << name << "\" is:\n" << found -> getPassword(input) << "\n";
+                        cout << "The password for \"" << name << "\" is:\n" << found -> getPassword(passwrd) << "\n";
                     }
                 }
                 else {cout << "Invalid command. Type \"help\" for a full list of commands.\n";}
