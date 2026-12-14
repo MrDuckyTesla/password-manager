@@ -5,7 +5,7 @@ commands get started:
 ```
 git clone https://github.com/MrDuckyTesla/password-manager.git
 
-cd project-manager/
+cd password-manager/
 
 make
 
