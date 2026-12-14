@@ -120,7 +120,8 @@ class manager {
                     "# add <name> <username> \t- adds a password to the manager.\n" <<
                     "# remove <name> \t\t- removes a password from the manager.\n" <<
                     "# change <name> \t\t- changes a password from the manager.\n" <<
-                    "# get <name> \t\t\t- gets a password from the manager.\n";
+                    "# get <name> \t\t\t- gets a username and password from the manager.\n" <<
+                    "# change-master\t\t\t- changes the master password of the manager.\n";
             }
             else if (cmd == "add") {
                 if (!(stream >> purp >> name)) {
@@ -222,6 +223,30 @@ class manager {
                         delete found;
                     }
                 }
+            } else if (cmd == "change-master" || cmd == "cm") {
+
+                fstream tempfile(path + "temp", ios::out | ios::binary | ios::trunc);
+
+                cout << "Please enter a new master password.\n>>> " ;
+                string newpass = getHiddenInput(), master = checkPassword();
+
+                file.clear(); file.seekg(0);
+                while(getline(file, line[0]) && getline(file, line[1]) && getline(file, line[2])) {
+
+                    password temp(line[0], line[1], line[2]);
+                    password newp(line[0], line[1], temp.getPassword(master), newpass);
+                    tempfile << newp.toString();
+
+                } tempfile.flush();
+
+                if (!tempfile) {cout << "Failed to write to temporary file.\n";}
+                else {
+                    file.close(); tempfile.close();
+                    filesystem::rename(path + "temp", path + "vault");
+                    file.open(path + "vault", ios::in | ios::out | ios::binary);
+                    cout << "Changed master password.\n";
+                } if (tempfile.is_open()) {tempfile.close();}
+
             } else if (cmd == "exit") {if (file.is_open()) {file.close();}}
             else {cout << "Invalid command. Use \"help\" for a full list of commands.\n";}
             return cmd;
