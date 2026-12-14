@@ -18,7 +18,7 @@ class password {
             this -> pass = encrypt(pass, master);
         }
 
-        string encrypt(string input, string master) {
+        static string encrypt(string input, string master) {
             // Initialize encryption variables
             unsigned char salt[crypto_pwhash_SALTBYTES],
                 key[crypto_secretbox_KEYBYTES],
@@ -60,7 +60,7 @@ class password {
             return decrypt(this -> pass, master);
         }
 
-        string decrypt(string input, string master) {
+        static string decrypt(string input, string master) {
             // Initialize decryption values
             unsigned char salt[crypto_pwhash_SALTBYTES],
                 nonce[crypto_secretbox_NONCEBYTES],

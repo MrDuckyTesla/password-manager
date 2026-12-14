@@ -3,9 +3,10 @@
 #include <cstddef>
 #include <cstdlib>
 #include <filesystem>
-#include <fstream>
-#include <string>
 #include <iostream>
+#include <fstream>
+#include <sstream>
+#include <string>
 #include <termios.h>
 #include <unistd.h>
 #include "password.h"
@@ -89,11 +90,41 @@ class manager {
                 file.flush();
             }
             else {
-                    if (!getline(file, line[0]) || !getline(file, line[1]) || !getline(file, line[2])) {
-                        cout << "Invalid vault format.\n"; return false;
+                    if (getline(file, line[0]) && !(getline(file, line[1]) && getline(file, line[2]))) {
+
+                        bool incorrect = true;
+                        string decrypted;
+
+                        cout << "The vault is locked! Please enter the decryption password.\n>>> ";
+
+                        while (incorrect) {
+                            try {
+                                decrypted = password::decrypt(line[0], getHiddenInput());
+                                incorrect = false;
+                            }
+                            catch (const exception&) {
+                                cout << "Incorrect. Please enter the decryption password.\n>>> ";
+                            }
+                        }
+
+                        file.close();
+
+                        ofstream tempfile(path + "temp", ios::binary | ios::trunc);
+                        tempfile << decrypted; tempfile.close();
+
+                        filesystem::rename(path + "temp", path + "vault");
+
+                        file.open(path + "vault", ios::in | ios::out | ios::binary);
+
+                        file.clear(); file.seekg(0);
+
+                        if (!getline(file, line[0]) || !getline(file, line[1]) || !getline(file, line[2])) {
+                            cout << "Invalid vault format.\n"; return false;
+                        }
+
                     }
 
-                    else if (line[0] != "manager" || line[1] != "master") {
+                    if (line[0] != "manager" || line[1] != "master") {
                         cout << "Missing master password entry.\n"; return false;
                     }
 
@@ -121,7 +152,8 @@ class manager {
                     "# remove <name> \t\t- removes a password from the manager.\n" <<
                     "# change <name> \t\t- changes a password from the manager.\n" <<
                     "# get <name> \t\t\t- gets a username and password from the manager.\n" <<
-                    "# change-master\t\t\t- changes the master password of the manager.\n";
+                    "# change-master\t\t\t- changes the master password of the manager.\n" <<
+                    "# lock \t\t\t\t- encrypts the entire vault with a password.\n";
             }
             else if (cmd == "add") {
                 if (!(stream >> purp >> name)) {
@@ -129,9 +161,10 @@ class manager {
                 }
                 else {
                     if (!exists(purp)) {
+                        string master = checkPassword();
                         cout << "Enter password for " << purp << ".\n>> ";
                         string pass = getHiddenInput();
-                        password temp(purp, name, pass, checkPassword());
+                        password temp(purp, name, pass, master);
                         string str = temp.toString();
 
                         file.clear();
@@ -150,9 +183,8 @@ class manager {
                 else if (purp == "manager") {cout << "Cannot remove test password from manager.\n";}
                 else if (!exists(purp)) {cout << "Could not find entry for \"" << purp << "\".\n";}
                 else {
-                    fstream tempfile(path + "temp", ios::out | ios::binary | ios::trunc);
-
                     checkPassword(); file.clear(); file.seekg(0);
+                    fstream tempfile(path + "temp", ios::out | ios::binary | ios::trunc);
                     while(getline(file, line[0]) && getline(file, line[1]) && getline(file, line[2])) {
                         if (line[0] != purp) {
                             tempfile << line[0] << "\n" << line[1] << "\n" << line[2] << "\n";
@@ -169,15 +201,15 @@ class manager {
                     } if (tempfile.is_open()) {tempfile.close();}
                 }
             }
-            else if (cmd == "change" || cmd == "ch") {
+            else if (cmd == "change" || cmd == "ch" || cmd =="set") {
                 if (!(stream >> purp)) {cout << "Invalid Syntax for change.\n";}
                 else if (purp == "manager") {cout << "Cannot change test password from manager.\n";}
                 else if (!exists(purp)) {cout << "Could not find entry for \"" << purp << "\".";}
                 else {
-                    fstream tempfile(path + "temp", ios::out | ios::binary | ios::trunc);
-
+                    string master = checkPassword();
                     cout << "Enter new password for \"" << purp << "\". \n >> ";
-                    string newpass = getHiddenInput(), master = checkPassword();
+                    string newpass = getHiddenInput();
+                    fstream tempfile(path + "temp", ios::out | ios::binary | ios::trunc);
 
                     file.clear(); file.seekg(0);
                     while(getline(file, line[0]) && getline(file, line[1]) && getline(file, line[2])) {
@@ -198,6 +230,31 @@ class manager {
                         cout << "Changed password for \"" << purp << "\".\n";
                     } if (tempfile.is_open()) {tempfile.close();}
                 }
+            }
+            else if (cmd == "change-master" || cmd == "cm" || cmd == "set-master") {
+                string master = checkPassword();
+                cout << "Please enter a new master password.\n>>> " ;
+                string newpass = getHiddenInput();
+
+                fstream tempfile(path + "temp", ios::out | ios::binary | ios::trunc);
+
+                file.clear(); file.seekg(0);
+                while(getline(file, line[0]) && getline(file, line[1]) && getline(file, line[2])) {
+
+                    password temp(line[0], line[1], line[2]);
+                    password newp(line[0], line[1], temp.getPassword(master), newpass);
+                    tempfile << newp.toString();
+
+                } tempfile.flush();
+
+                if (!tempfile) {cout << "Failed to write to temporary file.\n";}
+                else {
+                    file.close(); tempfile.close();
+                    filesystem::rename(path + "temp", path + "vault");
+                    file.open(path + "vault", ios::in | ios::out | ios::binary);
+                    cout << "Changed master password.\n";
+                } if (tempfile.is_open()) {tempfile.close();}
+
             }
             else if (cmd == "list" || cmd == "ls") {
                 if (total > 1) {
@@ -223,31 +280,30 @@ class manager {
                         delete found;
                     }
                 }
-            } else if (cmd == "change-master" || cmd == "cm") {
-
-                fstream tempfile(path + "temp", ios::out | ios::binary | ios::trunc);
-
-                cout << "Please enter a new master password.\n>>> " ;
-                string newpass = getHiddenInput(), master = checkPassword();
+            }
+            else if (cmd == "lock" || cmd == "encrypt") {
+                checkPassword();
 
                 file.clear(); file.seekg(0);
-                while(getline(file, line[0]) && getline(file, line[1]) && getline(file, line[2])) {
+                stringstream buffer;
+                buffer << file.rdbuf();
 
-                    password temp(line[0], line[1], line[2]);
-                    password newp(line[0], line[1], temp.getPassword(master), newpass);
-                    tempfile << newp.toString();
+                cout << "Please enter encryption password for vault.\n>>> ";
+                string encrypted = password::encrypt(buffer.str(), getHiddenInput());
 
-                } tempfile.flush();
+                fstream tempfile(path + "temp", ios::out | ios::binary | ios::trunc);
+                tempfile << encrypted; tempfile.flush();
 
                 if (!tempfile) {cout << "Failed to write to temporary file.\n";}
                 else {
                     file.close(); tempfile.close();
                     filesystem::rename(path + "temp", path + "vault");
                     file.open(path + "vault", ios::in | ios::out | ios::binary);
-                    cout << "Changed master password.\n";
+                    cout << "Successfully encrypted vault. On open, enter the password to unlock.\n";
                 } if (tempfile.is_open()) {tempfile.close();}
 
-            } else if (cmd == "exit") {if (file.is_open()) {file.close();}}
+            }
+            else if (cmd == "exit") {if (file.is_open()) {file.close();}}
             else {cout << "Invalid command. Use \"help\" for a full list of commands.\n";}
             return cmd;
         }
@@ -261,7 +317,8 @@ class manager {
             while (getline(cin, input)) {
                 istringstream stream(input);
 
-                if (command(stream) == "exit") {
+                string cmd = command(stream);
+                if (cmd == "exit" || cmd == "lock" || cmd == "encrypt") {
                     return 0;
                 }
 
